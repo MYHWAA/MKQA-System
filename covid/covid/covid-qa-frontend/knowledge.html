@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识库管理 - 新冠知识问答系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        dark: '#1F2937',
+                        light: '#F3F4F6'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-md fixed top-0 left-0 right-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-heartbeat text-red-500 text-2xl"></i>
+                <h1 class="text-xl font-bold text-primary">新冠知识小专家</h1>
+            </div>
+            <nav>
+                <ul class="flex space-x-6">
+                    <li><a href="index.html" class="text-gray-600 hover:text-primary transition-colors">问答首页</a></li>
+                    <li><a href="knowledge.html" class="text-primary font-medium">知识库管理</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 pt-24 pb-20">
+        <div class="max-w-5xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">知识库管理</h2>
+                
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button id="refresh-btn" class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-all">
+                        <i class="fa fa-refresh"></i>
+                        <span>刷新知识库</span>
+                    </button>
+                    
+                    <button style="display: none" id="crawl-btn" class="bg-accent hover:bg-accent/90 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-all">
+                        <i class="fa fa-spider"></i>
+                        <span>从网络爬取知识</span>
+                    </button>
+                    
+                    <button id="add-btn" class="bg-secondary hover:bg-secondary/90 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-all">
+                        <i class="fa fa-plus"></i>
+                        <span>添加知识</span>
+                    </button>
+                </div>
+                
+                <!-- 搜索框 -->
+                <div class="mb-6">
+                    <div class="flex">
+                        <input 
+                            type="text" 
+                            id="search-input" 
+                            placeholder="搜索知识库中的问题..." 
+                            class="flex-1 px-4 py-2 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                        >
+                        <button id="search-btn" class="bg-primary text-white px-4 py-2 rounded-r-lg hover:bg-primary/90 transition-all">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 知识库表格 -->
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700">
+                                <th class="py-3 px-4 text-left">ID</th>
+                                <th class="py-3 px-4 text-left">问题</th>
+                                <th class="py-3 px-4 text-left">分类</th>
+                                <th class="py-3 px-4 text-left">更新时间</th>
+                                <th class="py-3 px-4 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="knowledge-table-body">
+                            <!-- 表格内容将通过JavaScript动态加载 -->
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-gray-500">
+                                    <i class="fa fa-spinner fa-spin mr-2"></i>加载知识库数据中...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加/编辑知识的模态框 -->
+    <div id="knowledge-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="modal-title" class="text-xl font-bold text-gray-800">添加知识</h3>
+                <button id="close-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="knowledge-form">
+                <input type="hidden" id="knowledge-id">
+                
+                <div class="mb-4">
+                    <label for="knowledge-question" class="block text-gray-700 mb-2">问题</label>
+                    <input 
+                        type="text" 
+                        id="knowledge-question" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                        required
+                    >
+                </div>
+                
+                <div class="mb-4">
+                    <label for="knowledge-answer" class="block text-gray-700 mb-2">答案</label>
+                    <textarea 
+                        id="knowledge-answer" 
+                        rows="6" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                        required
+                    ></textarea>
+                </div>
+                
+                <div class="mb-6">
+                    <label for="knowledge-category" class="block text-gray-700 mb-2">分类</label>
+                    <select 
+                        id="knowledge-category" 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+                    >
+                        <option value="symptom">症状</option>
+                        <option value="prevention">预防</option>
+                        <option value="treatment">治疗</option>
+                        <option value="transmission">传播途径</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="cancel-btn" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all">
+                        取消
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-all">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提示消息 -->
+    <div id="toast" class="fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 hidden">
+        <p id="toast-message" class="text-white"></p>
+    </div>
+
+    <script>
+        // 后端API地址
+        const API_URL = 'http://localhost:8080/api/knowledge';
+        
+        // DOM元素
+        const knowledgeTableBody = document.getElementById('knowledge-table-body');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const crawlBtn = document.getElementById('crawl-btn');
+        const addBtn = document.getElementById('add-btn');
+        const searchBtn = document.getElementById('search-btn');
+        const searchInput = document.getElementById('search-input');
+        const knowledgeModal = document.getElementById('knowledge-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const closeModal = document.getElementById('close-modal');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const knowledgeForm = document.getElementById('knowledge-form');
+        const knowledgeId = document.getElementById('knowledge-id');
+        const knowledgeQuestion = document.getElementById('knowledge-question');
+        const knowledgeAnswer = document.getElementById('knowledge-answer');
+        const knowledgeCategory = document.getElementById('knowledge-category');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        
+        // 页面加载时获取知识库数据
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchKnowledge();
+            
+            // 事件监听
+            refreshBtn.addEventListener('click', fetchKnowledge);
+            crawlBtn.addEventListener('click', crawlKnowledge);
+            addBtn.addEventListener('click', openAddModal);
+            searchBtn.addEventListener('click', () => searchKnowledge(searchInput.value));
+            searchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    searchKnowledge(searchInput.value);
+                }
+            });
+            closeModal.addEventListener('click', closeKnowledgeModal);
+            cancelBtn.addEventListener('click', closeKnowledgeModal);
+            knowledgeForm.addEventListener('submit', handleFormSubmit);
+        });
+        
+        // 获取知识库数据
+        async function fetchKnowledge() {
+            try {
+                showLoading();
+                
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error('获取知识库数据失败');
+                }
+                
+                const knowledgeList = await response.json();
+                renderKnowledgeTable(knowledgeList);
+                
+            } catch (error) {
+                console.error('获取知识库数据失败:', error);
+                showToast('获取知识库数据失败', 'error');
+                renderEmptyState();
+            }
+        }
+        
+        // 搜索知识库
+        async function searchKnowledge(keyword) {
+            if (!keyword.trim()) {
+                fetchKnowledge();
+                return;
+            }
+            
+            try {
+                showLoading();
+                
+                const response = await fetch(`${API_URL}/search?keyword=${encodeURIComponent(keyword)}`);
+                if (!response.ok) {
+                    throw new Error('搜索知识库失败');
+                }
+                
+                const knowledgeList = await response.json();
+                renderKnowledgeTable(knowledgeList);
+                
+                if (knowledgeList.length === 0) {
+                    showToast(`没有找到包含"${keyword}"的知识`, 'info');
+                }
+                
+            } catch (error) {
+                console.error('搜索知识库失败:', error);
+                showToast('搜索知识库失败', 'error');
+                renderEmptyState();
+            }
+        }
+        
+        // 从网络爬取知识
+        async function crawlKnowledge() {
+            if (!confirm('确定要从网络爬取最新的新冠知识吗？这可能需要一些时间。')) {
+                return;
+            }
+            
+            try {
+                crawlBtn.disabled = true;
+                crawlBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i><span>爬取中...</span>';
+                
+                const response = await fetch(`${API_URL}/crawl`, { method: 'POST' });
+                
+                if (!response.ok) {
+                    throw new Error('爬取知识失败');
+                }
+                
+                showToast('成功从网络爬取知识并更新知识库', 'success');
+                fetchKnowledge();
+                
+            } catch (error) {
+                console.error('爬取知识失败:', error);
+                showToast('爬取知识失败', 'error');
+            } finally {
+                crawlBtn.disabled = false;
+                crawlBtn.innerHTML = '<i class="fa fa-spider mr-2"></i><span>从网络爬取知识</span>';
+            }
+        }
+        
+        // 渲染知识库表格
+        function renderKnowledgeTable(knowledgeList) {
+            if (!knowledgeList || knowledgeList.length === 0) {
+                renderEmptyState();
+                return;
+            }
+            
+            knowledgeTableBody.innerHTML = '';
+            
+            knowledgeList.forEach(knowledge => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-200 hover:bg-gray-50 transition-colors';
+                
+                // 格式化日期
+                const updateTime = new Date(knowledge.updateTime).toLocaleString();
+                
+                row.innerHTML = `
+                    <td class="py-3 px-4">${knowledge.id}</td>
+                    <td class="py-3 px-4 max-w-xs truncate">${knowledge.question}</td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-1 rounded-full text-xs ${getCategoryClass(knowledge.category)}">
+                            ${getCategoryName(knowledge.category)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-sm text-gray-600">${updateTime}</td>
+                    <td class="py-3 px-4">
+                        <div class="flex justify-center space-x-2">
+                            <button onclick="editKnowledge(${knowledge.id})" class="text-primary hover:text-primary/80" title="编辑">
+                                <i class="fa fa-edit"></i>
+                            </button>
+                            <button onclick="deleteKnowledge(${knowledge.id})" class="text-red-500 hover:text-red-600" title="删除">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                knowledgeTableBody.appendChild(row);
+            });
+        }
+        
+        // 获取分类显示名称
+        function getCategoryName(category) {
+            const categories = {
+                'symptom': '症状',
+                'prevention': '预防',
+                'treatment': '治疗',
+                'transmission': '传播途径',
+                'other': '其他'
+            };
+            return categories[category] || category;
+        }
+        
+        // 获取分类样式类
+        function getCategoryClass(category) {
+            const classes = {
+                'symptom': 'bg-red-100 text-red-800',
+                'prevention': 'bg-green-100 text-green-800',
+                'treatment': 'bg-blue-100 text-blue-800',
+                'transmission': 'bg-purple-100 text-purple-800',
+                'other': 'bg-gray-100 text-gray-800'
+            };
+            return classes[category] || 'bg-gray-100 text-gray-800';
+        }
+        
+        // 显示加载状态
+        function showLoading() {
+            knowledgeTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-500">
+                        <i class="fa fa-spinner fa-spin mr-2"></i>加载中...
+                    </td>
+                </tr>
+            `;
+        }
+        
+        // 显示空状态
+        function renderEmptyState() {
+            knowledgeTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-500">
+                        <i class="fa fa-book-open mr-2"></i>知识库中暂无数据
+                    </td>
+                </tr>
+            `;
+        }
+        
+        // 打开添加知识模态框
+        function openAddModal() {
+            modalTitle.textContent = '添加知识';
+            knowledgeId.value = '';
+            knowledgeQuestion.value = '';
+            knowledgeAnswer.value = '';
+            knowledgeCategory.value = 'other';
+            knowledgeModal.classList.remove('hidden');
+            setTimeout(() => {
+                knowledgeModal.querySelector('div').classList.add('scale-100');
+                knowledgeModal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        }
+        
+        // 打开编辑知识模态框
+        async function editKnowledge(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`);
+                if (!response.ok) {
+                    throw new Error('获取知识详情失败');
+                }
+                
+                const knowledge = await response.json();
+                
+                modalTitle.textContent = '编辑知识';
+                knowledgeId.value = knowledge.id;
+                knowledgeQuestion.value = knowledge.question;
+                knowledgeAnswer.value = knowledge.answer;
+                knowledgeCategory.value = knowledge.category || 'other';
+                
+                knowledgeModal.classList.remove('hidden');
+                setTimeout(() => {
+                    knowledgeModal.querySelector('div').classList.add('scale-100');
+                    knowledgeModal.querySelector('div').classList.remove('scale-95');
+                }, 10);
+                
+            } catch (error) {
+                console.error('获取知识详情失败:', error);
+                showToast('获取知识详情失败', 'error');
+            }
+        }
+        
+        // 关闭知识模态框
+        function closeKnowledgeModal() {
+            knowledgeModal.querySelector('div').classList.add('scale-95');
+            knowledgeModal.querySelector('div').classList.remove('scale-100');
+            setTimeout(() => {
+                knowledgeModal.classList.add('hidden');
+            }, 300);
+        }
+        
+        // 处理表单提交
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const id = knowledgeId.value;
+            const knowledge = {
+                question: knowledgeQuestion.value.trim(),
+                answer: knowledgeAnswer.value.trim(),
+                category: knowledgeCategory.value
+            };
+            
+            try {
+                let response;
+                
+                if (id) {
+                    // 更新知识
+                    response = await fetch(`${API_URL}/${id}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(knowledge)
+                    });
+                } else {
+                    // 添加知识
+                    response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(knowledge)
+                    });
+                }
+                
+                if (!response.ok) {
+                    throw new Error(id ? '更新知识失败' : '添加知识失败');
+                }
+                
+                showToast(id ? '知识更新成功' : '知识添加成功', 'success');
+                closeKnowledgeModal();
+                fetchKnowledge();
+                
+            } catch (error) {
+                console.error(id ? '更新知识失败:' : '添加知识失败:', error);
+                showToast(id ? '更新知识失败' : '添加知识失败', 'error');
+            }
+        }
+        
+        // 删除知识
+        async function deleteKnowledge(id) {
+            if (!confirm('确定要删除这条知识吗？此操作不可恢复。')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('删除知识失败');
+                }
+                
+                showToast('知识删除成功', 'success');
+                fetchKnowledge();
+                
+            } catch (error) {
+                console.error('删除知识失败:', error);
+                showToast('删除知识失败', 'error');
+            }
+        }
+        
+        // 显示提示消息
+        function showToast(message, type = 'info') {
+            toastMessage.textContent = message;
+            
+            // 设置提示框样式
+            toast.className = 'fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transform translate-y-0 opacity-100 transition-all duration-300';
+            
+            switch (type) {
+                case 'success':
+                    toast.classList.add('bg-green-500', 'text-white');
+                    break;
+                case 'error':
+                    toast.classList.add('bg-red-500', 'text-white');
+                    break;
+                default:
+                    toast.classList.add('bg-blue-500', 'text-white');
+            }
+            
+            // 3秒后隐藏提示框
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 300);
+            }, 3000);
+        }
+        
+        // 暴露函数到全局，以便在HTML中使用
+        window.editKnowledge = editKnowledge;
+        window.deleteKnowledge = deleteKnowledge;
+    </script>
+</body>
+</html>

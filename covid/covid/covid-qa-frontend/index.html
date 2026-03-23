@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新冠知识小专家 - 智能问答系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        dark: '#1F2937',
+                        light: '#F3F4F6'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .chat-bubble-user {
+                @apply bg-primary text-white rounded-lg rounded-tl-none p-4 max-w-[80%] ml-auto transform transition-all duration-300 hover:scale-[1.01];
+            }
+            .chat-bubble-bot {
+                @apply bg-light text-dark rounded-lg rounded-tr-none p-4 max-w-[80%] mr-auto transform transition-all duration-300 hover:scale-[1.01];
+            }
+            .animate-float {
+                animation: float 3s ease-in-out infinite;
+            }
+            .animate-pulse-slow {
+                animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            .scale-hover {
+                @apply transition-transform duration-300 hover:scale-105;
+            }
+            .fade-in {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+            @keyframes float {
+                0% { transform: translateY(0px); }
+                50% { transform: translateY(-10px); }
+                100% { transform: translateY(0px); }
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+<!-- 顶部导航栏 -->
+<header class="bg-white shadow-md fixed top-0 left-0 right-0 z-50 transition-all duration-300" id="navbar">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+        <div class="flex items-center space-x-2 scale-hover">
+            <i class="fa fa-heartbeat text-red-500 text-2xl"></i>
+            <h1 class="text-xl font-bold text-primary">新冠知识小专家</h1>
+        </div>
+        <nav>
+            <ul class="flex space-x-6">
+                <li><a href="index.html" class="text-primary font-medium border-b-2 border-primary py-1">问答首页</a></li>
+                <li><a href="knowledge.html" class="text-gray-600 hover:text-primary transition-colors py-1 border-b-2 border-transparent hover:border-primary/30">知识库管理</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<!-- 主要内容区 -->
+<main class="container mx-auto px-4 pt-24 pb-20">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 左侧历史问答 -->
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden h-full">
+                <div class="bg-primary/10 text-primary p-4 border-b">
+                    <h3 class="font-bold text-lg flex items-center">
+                        <i class="fa fa-history mr-2"></i>历史问答
+                    </h3>
+                </div>
+                <div id="history-container" class="p-4 max-h-[85vh] overflow-y-auto space-y-3">
+                    <div class="text-gray-500 text-center py-8 text-sm">
+                        <i class="fa fa-inbox text-3xl mb-2 opacity-30"></i>
+                        <p>暂无历史问答记录</p>
+                    </div>
+                    <!-- 历史记录将通过JS动态添加 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧聊天区域 -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <!-- 聊天界面头部 -->
+                <div class="bg-primary text-white p-4 flex items-center space-x-4">
+                    <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center animate-float">
+                        <i class="fa fa-robot text-primary text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg">新冠知识小专家</h2>
+                        <p class="text-sm opacity-80">随时为您解答新冠相关问题</p>
+                    </div>
+                </div>
+
+                <!-- 聊天内容区域 -->
+                <div id="chat-container" class="h-[60vh] overflow-y-auto p-4 space-y-4">
+                    <!-- 欢迎消息 -->
+                    <div class="flex items-start fade-in">
+                        <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center mr-2 flex-shrink-0">
+                            <i class="fa fa-robot text-white text-sm"></i>
+                        </div>
+                        <div class="chat-bubble-bot">
+                            <p>您好！我是新冠知识小专家，有什么关于新冠或流感的问题都可以问我哦~</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 输入区域 -->
+                <div class="border-t p-4 bg-gray-50">
+                    <!-- 提示词下拉框 -->
+                    <div id="suggestions-container" class="hidden absolute z-10 bg-white rounded-lg shadow-lg mt-1 w-[calc(100%-32px)] max-h-60 overflow-y-auto">
+                        <ul id="suggestions-list" class="divide-y">
+                            <!-- 提示词将通过JS动态添加 -->
+                        </ul>
+                    </div>
+
+                    <div class="relative">
+                        <div class="flex space-x-2">
+                            <input
+                                    type="text"
+                                    id="question-input"
+                                    placeholder="请输入您的问题..."
+                                    class="flex-1 px-4 py-3 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all shadow-sm focus:shadow"
+                            >
+                            <button
+                                    id="send-btn"
+                                    class="bg-primary hover:bg-primary/90 text-white p-2 rounded-full w-10 h-10 flex items-center justify-center transition-all shadow-md hover:shadow-lg scale-hover"
+                            >
+                                <i class="fa fa-paper-plane"></i>
+                            </button>
+                            <button
+                                    id="voice-btn"
+                                    class="bg-gray-200 hover:bg-gray-300 text-gray-700 p-2 rounded-full w-10 h-10 flex items-center justify-center transition-all scale-hover"
+                            >
+                                <i class="fa fa-microphone"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 常见问题区域 -->
+            <div class="max-w-4xl mx-auto mt-8">
+                <h3 class="text-lg font-bold text-gray-700 mb-4 flex items-center">
+                    <i class="fa fa-question-circle text-primary mr-2"></i>常见问题
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        新冠有哪些典型症状？
+                    </button>
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        流感有哪些典型症状呢？
+                    </button>
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        流感怎么预防？
+                    </button>
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        流感主要通过什么途径传播？
+                    </button>
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        接种流感疫苗有必要吗？
+                    </button>
+                    <button class="faq-btn bg-white p-3 rounded-lg shadow-sm hover:shadow transition-all text-left border border-gray-100 scale-hover">
+                        新冠和普通感冒有什么区别？
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- 页脚 -->
+<footer class="bg-dark text-white py-6 mt-10">
+    <div class="container mx-auto px-4 text-center">
+        <p class="mb-2">© 2025 新冠知识问答系统 | 数据仅供参考，如有不适请及时就医</p>
+        <p class="text-sm opacity-70">本系统提供的信息不能替代专业医疗建议</p>
+    </div>
+</footer>
+
+<script>
+    // 后端API地址
+    const API_URL = 'http://localhost:8080/api';
+
+    // 数据库中的典型问题（模拟SQL数据）
+    const typicalQuestions = [
+        "新冠病毒的传播途径有哪些？",
+        "新冠疫苗安全吗？有哪些副作用？",
+        "如何区分新冠和普通感冒？",
+        "感染新冠后应该吃什么药？",
+        "新冠康复后有哪些注意事项？",
+        "儿童感染新冠有什么特殊症状？",
+        "孕妇如何预防新冠病毒？",
+        "新冠病毒会变异吗？变异后更危险吗？",
+        "戴口罩能有效预防新冠吗？",
+        "新冠疫情期间如何安全出行？"
+    ];
+
+    // DOM元素
+    const chatContainer = document.getElementById('chat-container');
+    const questionInput = document.getElementById('question-input');
+    const sendBtn = document.getElementById('send-btn');
+    const voiceBtn = document.getElementById('voice-btn');
+    const faqBtns = document.querySelectorAll('.faq-btn');
+    const suggestionsContainer = document.getElementById('suggestions-container');
+    const suggestionsList = document.getElementById('suggestions-list');
+    const historyContainer = document.getElementById('history-container');
+    const navbar = document.getElementById('navbar');
+
+    // 页面滚动监听 - 导航栏效果
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 10) {
+            navbar.classList.add('py-2', 'shadow-lg');
+            navbar.classList.remove('py-3', 'shadow-md');
+        } else {
+            navbar.classList.add('py-3', 'shadow-md');
+            navbar.classList.remove('py-2', 'shadow-lg');
+        }
+    });
+
+    // 初始化提示词列表
+    function initSuggestions() {
+        suggestionsList.innerHTML = '';
+        typicalQuestions.forEach(question => {
+            const li = document.createElement('li');
+            li.className = 'px-4 py-2 hover:bg-gray-50 cursor-pointer transition-colors';
+            li.textContent = question;
+            li.addEventListener('click', () => {
+                questionInput.value = question;
+                suggestionsContainer.classList.add('hidden');
+            });
+            suggestionsList.appendChild(li);
+        });
+    }
+
+    // 显示提示词
+    function showSuggestions() {
+        if (questionInput.value.trim() === '') {
+            suggestionsContainer.classList.remove('hidden');
+            // 定位到输入框下方
+            const rect = questionInput.getBoundingClientRect();
+            suggestionsContainer.style.top = `${rect.bottom + window.scrollY + 5}px`;
+            suggestionsContainer.style.left = `${rect.left + window.scrollX}px`;
+            suggestionsContainer.style.width = `${rect.width}px`;
+        }
+    }
+
+    // 隐藏提示词
+    function hideSuggestions() {
+        setTimeout(() => {
+            if (!suggestionsContainer.matches(':hover') && document.activeElement !== questionInput) {
+                suggestionsContainer.classList.add('hidden');
+            }
+        }, 200);
+    }
+
+    // 添加到历史记录
+    function addToHistory(question, answer) {
+        const historyItem = document.createElement('div');
+        historyItem.className = 'bg-gray-50 p-3 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer fade-in';
+
+        // 限制问题长度显示
+        const shortQuestion = question.length > 20 ? question.substring(0, 20) + '...' : question;
+
+        historyItem.innerHTML = `
+            <div class="text-sm font-medium text-gray-800 mb-1">${shortQuestion}</div>
+            <div class="text-xs text-gray-600 line-clamp-2">${answer}</div>
+        `;
+
+        // 点击历史记录重新加载该问答
+        historyItem.addEventListener('click', () => {
+            // 清空当前聊天
+            chatContainer.innerHTML = '';
+            // 添加该历史问答
+            addMessageToChat(question, 'user');
+            addMessageToChat(answer, 'bot');
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        });
+
+        // 如果是第一条记录，先清空"暂无记录"提示
+        if (historyContainer.querySelector('.text-gray-500')) {
+            historyContainer.innerHTML = '';
+        }
+
+        // 添加到历史容器顶部
+        historyContainer.insertBefore(historyItem, historyContainer.firstChild);
+    }
+
+    // 发送问题
+    async function sendQuestion(question) {
+        if (!question.trim()) return;
+
+        // 隐藏提示词
+        suggestionsContainer.classList.add('hidden');
+
+        // 添加用户问题到聊天界面
+        addMessageToChat(question, 'user');
+
+        try {
+            // 显示加载中
+            const loadingDiv = addLoadingIndicator();
+
+            // 发送请求到后端（这里使用模拟数据）
+            // 实际项目中替换为真实API调用
+            setTimeout(async () => {
+                chatContainer.removeChild(loadingDiv);
+
+                // 模拟API响应
+                const mockAnswers = {
+                    "新冠有哪些典型症状？": "新冠病毒感染的典型症状包括发热、干咳、乏力，部分患者可能出现嗅觉或味觉减退、鼻塞、流涕、咽痛、结膜炎、肌痛和腹泻等症状。",
+                    "流感有哪些典型症状呢？": "流感的典型症状包括突发高热（通常38℃以上）、头痛、肌肉酸痛、乏力、咳嗽、咽喉痛等，症状通常比普通感冒更严重。",
+                    "流感怎么预防？": "预防流感的主要措施包括接种流感疫苗、勤洗手、保持社交距离、避免去人群密集场所、戴口罩、加强通风等。",
+                    "流感主要通过什么途径传播？": "流感主要通过飞沫传播，当感染者咳嗽、打喷嚏或说话时，病毒会随着飞沫进入空气中，被他人吸入而感染。此外，也可通过接触被病毒污染的物品后触摸口鼻而感染。"
+                };
+
+                // 如果没有匹配的模拟答案，使用默认回答
+                const answer = mockAnswers[question] || "根据相关知识，" + question.replace("？", "的答案如下：") + "这是一个常见的健康问题，建议您根据具体症状咨询专业医疗机构获得准确信息。";
+
+                // 添加回答到聊天界面
+                addMessageToChat(answer, 'bot');
+
+                // 添加到历史记录
+                addToHistory(question, answer);
+
+            }, 800);
+
+        } catch (error) {
+            console.error('获取答案失败:', error);
+            addMessageToChat('抱歉，获取答案时出错了，请稍后再试。', 'bot');
+        }
+
+        // 清空输入框
+        questionInput.value = '';
+    }
+
+    // 添加加载指示器
+    function addLoadingIndicator() {
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'flex items-start';
+        loadingDiv.innerHTML = `
+            <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center mr-2 flex-shrink-0">
+                <i class="fa fa-robot text-white text-sm"></i>
+            </div>
+            <div class="bg-light text-dark rounded-lg rounded-tr-none p-4 max-w-[80%] mr-auto">
+                <div class="flex space-x-1">
+                    <div class="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></div>
+                    <div class="w-2 h-2 bg-gray-500 rounded-full animate-pulse" style="animation-delay: 0.2s"></div>
+                    <div class="w-2 h-2 bg-gray-500 rounded-full animate-pulse" style="animation-delay: 0.4s"></div>
+                </div>
+            </div>
+        `;
+        chatContainer.appendChild(loadingDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        return loadingDiv;
+    }
+
+    // 添加消息到聊天界面
+    function addMessageToChat(content, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'flex items-start fade-in';
+
+        let icon, bubbleClass;
+
+        if (sender === 'user') {
+            icon = '<i class="fa fa-user text-gray-500 text-sm"></i>';
+            bubbleClass = 'chat-bubble-user';
+            messageDiv.innerHTML = `
+                <div class="${bubbleClass}">
+                    <p>${content}</p>
+                </div>
+                <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center ml-2 flex-shrink-0">
+                    ${icon}
+                </div>
+            `;
+        } else {
+            icon = '<i class="fa fa-robot text-white text-sm"></i>';
+            bubbleClass = 'chat-bubble-bot';
+            messageDiv.innerHTML = `
+                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center mr-2 flex-shrink-0">
+                    ${icon}
+                </div>
+                <div class="${bubbleClass}">
+                    <p>${content}</p>
+                </div>
+            `;
+        }
+
+        chatContainer.appendChild(messageDiv);
+        // 滚动到底部
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // 语音识别功能
+    function startVoiceRecognition() {
+        if (!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
+            alert('您的浏览器不支持语音识别功能，请使用Chrome浏览器尝试。');
+            return;
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+
+        recognition.lang = 'zh-CN';
+        recognition.interimResults = false;
+
+        // 改变按钮状态
+        voiceBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+        voiceBtn.classList.remove('bg-gray-200', 'hover:bg-gray-300');
+        voiceBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            questionInput.value = transcript;
+        };
+
+        recognition.onend = () => {
+            // 恢复按钮状态
+            voiceBtn.innerHTML = '<i class="fa fa-microphone"></i>';
+            voiceBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+            voiceBtn.classList.add('bg-gray-200', 'hover:bg-gray-300');
+
+            // 自动发送识别结果
+            if (questionInput.value.trim()) {
+                sendQuestion(questionInput.value);
+            }
+        };
+
+        recognition.start();
+    }
+
+    // 事件监听
+    sendBtn.addEventListener('click', () => {
+        sendQuestion(questionInput.value);
+    });
+
+    questionInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            sendQuestion(questionInput.value);
+        }
+    });
+
+    questionInput.addEventListener('focus', showSuggestions);
+    questionInput.addEventListener('input', () => {
+        if (questionInput.value.trim() === '') {
+            showSuggestions();
+        } else {
+            hideSuggestions();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target !== questionInput && !suggestionsContainer.contains(e.target)) {
+            hideSuggestions();
+        }
+    });
+
+    voiceBtn.addEventListener('click', startVoiceRecognition);
+
+    // 常见问题按钮点击事件
+    faqBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const question = btn.textContent.trim();
+            questionInput.value = question;
+            sendQuestion(question);
+        });
+    });
+
+    // 初始化提示词
+    initSuggestions();
+</script>
+</body>
+</html>
